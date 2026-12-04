@@ -13,7 +13,7 @@ A device-agnostic Android automation bridge that exposes safe, verifiable device
 - Rust migration: core ADB client and universal device manager implemented.
 - Phase 1: passed; two physical Android devices independently discovered, inspected, and screenshot-tested.
 - Phase 2: in progress; control APIs, app enumeration, HOME key dispatch and screenshot capture verified. Coordinate validation and touch dispatch are atomic under the per-device lock; touch gestures and app lifecycle actions still require hardware verification.
-- Phase 3: in progress; UI Automator hierarchy capture, typed node parsing, bounds, exact-match selectors, and guarded semantic click methods implemented. Huawei hardware hierarchy capture verified on lock screen and unlocked launcher; live semantic clicks await explicit device-test approval.
+- Phase 3: in progress; UI Automator hierarchy capture, typed node parsing, bounds, exact-match selectors, and guarded semantic click methods implemented. Huawei hardware hierarchy capture verified on lock screen and unlocked launcher; semantic click was hardware-verified by opening the launcher app drawer and Calculator, confirming the Calculator package in the hierarchy, then returning HOME and confirming the launcher state. The CLI exposes `--ui-click-text TEXT`.
 
 ## Build and test
 ```bash
@@ -51,6 +51,8 @@ Semantic click methods require a unique enabled/clickable match and validate ele
 - `UiInspector::click_unique_by_text(serial, text)`
 - `UiInspector::click_unique_by_resource_id(serial, resource_id)`
 - `UiInspector::click_unique_by_content_description(serial, description)`
+
+The CLI currently exposes text-based semantic click with `--ui-click-text TEXT`. A physical Huawei test opened the app drawer, launched Calculator by its unique visible label, verified `com.android.calculator2` in the resulting UI hierarchy, and returned to the launcher using HOME.
 
 A selector that matches zero or multiple elements fails closed; no coordinate guess is made.
 
