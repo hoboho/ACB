@@ -1,5 +1,7 @@
 use crate::connectivity::{AdbClient, AdbError};
 use crate::core::DeviceLockManager;
+use rmcp::schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -10,7 +12,9 @@ pub struct ActionResult {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "snake_case")]
 pub enum AndroidKey {
     Home,
     Back,
@@ -159,6 +163,34 @@ impl AndroidController {
         self.perform(serial, "stop_app", &["am", "force-stop", package])
     }
 
+    pub fn display_dimensions(
+        &self,
+        serial: &str,
+        rotation: Option<u32>,
+    ) -> Result<(u32, u32), AdbError> {
+        self.locks.run(serial, || {
+            let raw = self.adb.shell(serial, &["wm", "size"])?;
+            let size = raw
+                .lines()
+                .find_map(|line| line.split_once(':').map(|(_, v)| v.trim()))
+                .ok_or_else(|| AdbError("unable to determine device display size".into()))?;
+            let (w, h) = size
+                .split_once('x')
+                .ok_or_else(|| AdbError("invalid display size".into()))?;
+            let width: u32 = w
+                .parse()
+                .map_err(|_| AdbError("invalid display width".into()))?;
+            let height: u32 = h
+                .parse()
+                .map_err(|_| AdbError("invalid display height".into()))?;
+            if rotation.unwrap_or(0) % 2 == 1 {
+                Ok((height, width))
+            } else {
+                Ok((width, height))
+            }
+        })
+    }
+
     fn validate_point_unlocked(&self, serial: &str, x: u32, y: u32) -> Result<(), AdbError> {
         let raw = self.adb.shell(serial, &["wm", "size"])?;
         let size = raw
@@ -168,12 +200,20 @@ impl AndroidController {
         let (width, height) = size
             .split_once('x')
             .ok_or_else(|| AdbError("invalid display size returned by Android".into()))?;
-        let width: u32 = width
+        let mut width: u32 = width
             .parse()
             .map_err(|_| AdbError("invalid display width".into()))?;
-        let height: u32 = height
+        let mut height: u32 = height
             .parse()
             .map_err(|_| AdbError("invalid display height".into()))?;
+        let orientation = self
+            .adb
+            .shell(serial, &["dumpsys", "display"])
+            .ok()
+            .and_then(|output| parse_current_orientation(&output));
+        if orientation.unwrap_or(0) % 2 == 1 {
+            std::mem::swap(&mut width, &mut height);
+        }
         if x >= width || y >= height {
             return Err(AdbError(format!(
                 "point ({x},{y}) outside display bounds {width}x{height}"
@@ -195,6 +235,15 @@ impl AndroidController {
             detail: "ADB command completed".into(),
         }
     }
+}
+
+fn parse_current_orientation(output: &str) -> Option<u32> {
+    output.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("mCurrentOrientation=")?
+            .parse()
+            .ok()
+    })
 }
 
 fn encode_adb_text(text: &str) -> Result<String, AdbError> {
@@ -219,16 +268,19 @@ fn encode_adb_text(text: &str) -> Result<String, AdbError> {
     Ok(out)
 }
 
-fn validate_package(package: &str) -> Result<(), AdbError> {
-    let valid = package.split('.').count() >= 2
+pub fn is_valid_package(package: &str) -> bool {
+    package.split('.').count() >= 2
         && package.split('.').all(|part| {
             !part.is_empty()
                 && part
                     .chars()
                     .enumerate()
                     .all(|(i, c)| c.is_ascii_alphanumeric() || c == '_' && i > 0)
-        });
-    if valid {
+        })
+}
+
+fn validate_package(package: &str) -> Result<(), AdbError> {
+    if is_valid_package(package) {
         Ok(())
     } else {
         Err(AdbError(format!("invalid Android package name: {package}")))
@@ -244,6 +296,15 @@ impl fmt::Display for AndroidKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn parses_android_display_orientation() {
+        assert_eq!(
+            parse_current_orientation("mCurrentOrientation=1\n"),
+            Some(1)
+        );
+        assert_eq!(parse_current_orientation("no orientation data"), None);
+    }
+
     #[test]
     fn encodes_spaces_safely() {
         assert_eq!(

@@ -1,6 +1,9 @@
 use crate::connectivity::{AdbClient, AdbError};
 use crate::control::{AndroidController, AndroidKey};
+use crate::core::DeviceLockManager;
 use crate::ui::UiInspector;
+use rmcp::schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -8,13 +11,16 @@ use std::sync::{
 use std::thread;
 use std::time::{Duration, Instant};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct Workflow {
     pub name: String,
     pub steps: Vec<WorkflowStep>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum WorkflowStep {
     PressKey(AndroidKey),
     ClickText(String),
@@ -30,7 +36,7 @@ pub enum WorkflowStep {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepResult {
     pub index: usize,
     pub action: String,
@@ -52,9 +58,13 @@ impl Default for AutomationEngine {
 
 impl AutomationEngine {
     pub fn new(adb: AdbClient) -> Self {
+        Self::new_with_locks(adb, DeviceLockManager::default())
+    }
+
+    pub fn new_with_locks(adb: AdbClient, locks: DeviceLockManager) -> Self {
         Self {
-            controller: AndroidController::new(adb.clone()),
-            inspector: UiInspector::new(adb),
+            controller: AndroidController::new_with_locks(adb.clone(), locks.clone()),
+            inspector: UiInspector::new_with_locks(adb, locks),
             cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -72,13 +82,17 @@ impl AutomationEngine {
     /// Executes steps sequentially. UI waits are bounded and polling is cancellation-aware.
     /// Actions are not automatically retried: replaying a tap or app launch may not be idempotent.
     pub fn execute(&self, serial: &str, workflow: &Workflow) -> Result<Vec<StepResult>, AdbError> {
-        if workflow.name.trim().is_empty() {
-            return Err(AdbError("workflow name must not be empty".into()));
-        }
+        validate_workflow(workflow)?;
         let mut results = Vec::with_capacity(workflow.steps.len());
         for (index, step) in workflow.steps.iter().enumerate() {
             self.check_cancelled()?;
             let started = Instant::now();
+            let step_budget = match step {
+                WorkflowStep::WaitForText { timeout_ms, .. } => timeout_ms.saturating_add(30_000),
+                WorkflowStep::Delay { duration_ms } => duration_ms.saturating_add(30_000),
+                _ => 30_000,
+            };
+            let action_deadline = started + Duration::from_millis(step_budget);
             let action = match step {
                 WorkflowStep::PressKey(key) => {
                     self.controller.press_key(serial, *key)?;
@@ -104,6 +118,9 @@ impl AutomationEngine {
                     let deadline = Instant::now() + Duration::from_millis(*timeout_ms);
                     loop {
                         self.check_cancelled()?;
+                        if Instant::now() >= deadline {
+                            return Err(AdbError(format!("timed out waiting for UI text: {text}")));
+                        }
                         let snapshot = self.inspector.dump_hierarchy(serial)?;
                         if snapshot.find_by_text(text).iter().any(|e| e.enabled) {
                             break;
@@ -139,6 +156,11 @@ impl AutomationEngine {
                     "delay".into()
                 }
             };
+            if Instant::now() > action_deadline {
+                return Err(AdbError(format!(
+                    "workflow step {index} exceeded 30000 ms execution deadline"
+                )));
+            }
             results.push(StepResult {
                 index,
                 action,
@@ -168,6 +190,47 @@ impl AutomationEngine {
         }
         self.check_cancelled()
     }
+}
+
+pub fn validate_workflow(workflow: &Workflow) -> Result<(), AdbError> {
+    if workflow.name.trim().is_empty() || workflow.name.chars().count() > 128 {
+        return Err(AdbError(
+            "workflow name must contain 1 to 128 non-whitespace characters".into(),
+        ));
+    }
+    if workflow.steps.is_empty() || workflow.steps.len() > 50 {
+        return Err(AdbError(
+            "workflow must contain between 1 and 50 steps".into(),
+        ));
+    }
+    for (index, step) in workflow.steps.iter().enumerate() {
+        let invalid = match step {
+            WorkflowStep::ClickText(text) => text.is_empty() || text.chars().count() > 512,
+            WorkflowStep::WaitForText {
+                text,
+                timeout_ms,
+                poll_interval_ms,
+            } => {
+                text.is_empty()
+                    || text.chars().count() > 512
+                    || *timeout_ms == 0
+                    || *timeout_ms > 300_000
+                    || *poll_interval_ms == 0
+                    || *poll_interval_ms > 10_000
+            }
+            WorkflowStep::LaunchApp(package) | WorkflowStep::StopApp(package) => {
+                package.len() > 255 || !crate::control::is_valid_package(package)
+            }
+            WorkflowStep::Delay { duration_ms } => *duration_ms > 300_000,
+            WorkflowStep::PressKey(_) => false,
+        };
+        if invalid {
+            return Err(AdbError(format!(
+                "workflow step {index} has invalid parameters"
+            )));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -208,6 +271,27 @@ mod tests {
     }
 
     #[test]
+    fn workflow_validation_rejects_invalid_later_step_before_execution() {
+        let workflow = Workflow {
+            name: "preflight".into(),
+            steps: vec![
+                WorkflowStep::PressKey(AndroidKey::Home),
+                WorkflowStep::LaunchApp("bad;package".into()),
+            ],
+        };
+        assert!(validate_workflow(&workflow).is_err());
+    }
+
+    #[test]
+    fn workflow_validation_enforces_step_count() {
+        let workflow = Workflow {
+            name: "too-many".into(),
+            steps: vec![WorkflowStep::Delay { duration_ms: 0 }; 51],
+        };
+        assert!(validate_workflow(&workflow).is_err());
+    }
+
+    #[test]
     fn delay_limit_is_validated_before_sleep() {
         let engine = AutomationEngine::default();
         let workflow = Workflow {
@@ -221,7 +305,7 @@ mod tests {
                 .execute("no-device", &workflow)
                 .unwrap_err()
                 .0
-                .contains("cannot exceed")
+                .contains("invalid parameters")
         );
     }
 }

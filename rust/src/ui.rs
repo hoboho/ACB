@@ -33,8 +33,8 @@ pub struct UiBounds {
 impl UiBounds {
     pub fn center(&self) -> (u32, u32) {
         (
-            ((self.left + self.right) / 2).max(0) as u32,
-            ((self.top + self.bottom) / 2).max(0) as u32,
+            (((self.left as i64 + self.right as i64) / 2).max(0)) as u32,
+            (((self.top as i64 + self.bottom as i64) / 2).max(0)) as u32,
         )
     }
 }
@@ -171,15 +171,16 @@ impl UiInspector {
                 .lines()
                 .find_map(|line| line.split_once(':').map(|(_, v)| v.trim()))
                 .ok_or_else(|| AdbError("unable to determine device display size".into()))?;
-            let (width, height) = dimensions
+            let (w, h) = dimensions
                 .split_once('x')
                 .ok_or_else(|| AdbError("invalid display size".into()))?;
-            let width: u32 = width
+            let mut width: u32 = w
                 .parse()
                 .map_err(|_| AdbError("invalid display width".into()))?;
-            let height: u32 = height
+            let mut height: u32 = h
                 .parse()
                 .map_err(|_| AdbError("invalid display height".into()))?;
+            (width, height) = oriented_dimensions(width, height, snapshot.rotation);
             if x >= width || y >= height {
                 return Err(AdbError(
                     "UI element center is outside display bounds".into(),
@@ -218,7 +219,24 @@ impl UiInspector {
     }
 }
 
+fn oriented_dimensions(width: u32, height: u32, rotation: Option<u32>) -> (u32, u32) {
+    if rotation.unwrap_or(0) % 2 == 1 {
+        (height, width)
+    } else {
+        (width, height)
+    }
+}
+
+pub const MAX_UI_XML_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_UI_NODES: usize = 20_000;
+
 pub fn parse_hierarchy(serial: &str, xml: &str) -> Result<UiSnapshot, AdbError> {
+    if xml.len() > MAX_UI_XML_BYTES {
+        return Err(AdbError(format!(
+            "UI hierarchy exceeds {} byte safety limit",
+            MAX_UI_XML_BYTES
+        )));
+    }
     let doc =
         Document::parse(xml).map_err(|e| AdbError(format!("invalid UI hierarchy XML: {e}")))?;
     let root = doc.root_element();
@@ -229,6 +247,12 @@ pub fn parse_hierarchy(serial: &str, xml: &str) -> Result<UiSnapshot, AdbError> 
         .filter(|n| n.is_element() && n.tag_name().name() == "node")
     {
         let attr = |name: &str| node.attribute(name).unwrap_or("");
+        if elements.len() >= MAX_UI_NODES {
+            return Err(AdbError(format!(
+                "UI hierarchy exceeds {} node safety limit",
+                MAX_UI_NODES
+            )));
+        }
         elements.push(UiElement {
             index: attr("index").parse().ok(),
             text: attr("text").to_owned(),
@@ -264,12 +288,22 @@ fn parse_bounds(value: &str) -> Option<UiBounds> {
     let right_bottom = right_bottom.strip_suffix(']')?;
     let (left, top) = left_top.split_once(',')?;
     let (right, bottom) = right_bottom.split_once(',')?;
-    Some(UiBounds {
+    let bounds = UiBounds {
         left: left.parse().ok()?,
         top: top.parse().ok()?,
         right: right.parse().ok()?,
         bottom: bottom.parse().ok()?,
-    })
+    };
+    if bounds.left < 0
+        || bounds.top < 0
+        || bounds.right <= bounds.left
+        || bounds.bottom <= bounds.top
+        || bounds.right > 100_000
+        || bounds.bottom > 100_000
+    {
+        return None;
+    }
+    Some(bounds)
 }
 
 #[cfg(test)]
@@ -297,6 +331,23 @@ mod tests {
             1
         );
     }
+    #[test]
+    fn rotates_display_dimensions_for_landscape() {
+        assert_eq!(oriented_dimensions(1080, 1920, Some(0)), (1080, 1920));
+        assert_eq!(oriented_dimensions(1080, 1920, Some(1)), (1920, 1080));
+        assert_eq!(oriented_dimensions(1080, 1920, Some(3)), (1920, 1080));
+    }
+
+    #[test]
+    fn rejects_oversized_xml_and_excessive_node_count() {
+        assert!(parse_hierarchy("serial", &" ".repeat(MAX_UI_XML_BYTES + 1)).is_err());
+        let xml = format!(
+            "<hierarchy>{}</hierarchy>",
+            "<node/>".repeat(MAX_UI_NODES + 1)
+        );
+        assert!(parse_hierarchy("serial", &xml).is_err());
+    }
+
     #[test]
     fn rejects_malformed_bounds_without_failing_snapshot() {
         assert_eq!(parse_bounds("bad"), None);

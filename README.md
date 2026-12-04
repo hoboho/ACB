@@ -14,9 +14,9 @@ A device-agnostic Android automation bridge that exposes safe, verifiable device
 - Phase 0 environment/device audit: passed.
 - Rust migration: core ADB client and universal device manager implemented.
 - Phase 1: passed; two physical Android devices independently discovered, inspected, and screenshot-tested.
-- Phase 2: in progress; control APIs, app enumeration, HOME key dispatch and screenshot capture verified. Coordinate validation and touch dispatch are atomic under the per-device lock; touch gestures and app lifecycle actions still require hardware verification.
-- Phase 3: in progress; UI Automator hierarchy capture, typed node parsing, bounds, exact-match selectors, and guarded semantic click methods implemented. Huawei hardware hierarchy capture verified on lock screen and unlocked launcher; semantic click was hardware-verified by opening the launcher app drawer and Calculator, confirming the Calculator package in the hierarchy, then returning HOME and confirming the launcher state.
-- Phase 4: in progress; sequential workflow engine supports semantic click, bounded wait-for-text, key dispatch, app launch/stop and cancellable delay. Huawei smoke test passed for HOME followed by waiting for the launcher App drawer label. Automatic action retries are intentionally disabled until idempotency and verification policies are defined. The CLI exposes `--ui-click-text TEXT`.
+- Phase 2: core complete; screenshot, tap, long-press, swipe, navigation, constrained ASCII text entry, app enumeration, launch and force-stop implemented. Tap, long-press and swipe were exercised on Huawei BAC-L21 through MCP; app launch/force-stop and screenshots were also verified. Unicode input requires an optional IME helper and is explicitly rejected.
+- Phase 3: core complete; UI Automator capture, typed selectors, exact semantic click, rotation-aware bounds validation, 8 MiB XML and 20,000-node limits, and temporary hierarchy-file cleanup implemented. Screenshot capture is available as the visual fallback for agent-side image interpretation; OCR is not bundled.
+- Phase 4: core complete; bounded 1–50-step workflows, full preflight validation, per-step timing, semantic click, bounded UI wait, key dispatch, app lifecycle, cancellable delay and cancellation request implemented. ADB commands have a 15-second timeout; automatic retries are disabled for non-idempotent actions.
 
 ## Build and test
 ```bash
@@ -88,13 +88,14 @@ For an MCP client that supports local stdio servers, configure the built executa
 }
 ```
 
-Current MCP tools:
-- `android_list_devices`: list ADB devices and connection state.
-- `android_ui_summary`: return aggregate UI counts and package names, without exposing raw visible text.
-- `android_click_text`: click exactly one enabled/clickable element matching exact visible text; fails closed on missing or ambiguous matches.
-- `android_press_key`: dispatch an allow-listed Android navigation or volume key.
-- `android_launch_app`: launch an installed application by package name.
-- `android_stop_app`: force-stop an application without uninstalling it or deleting its data.
+Current MCP tools (14):
+- android_list_devices, android_screenshot
+- android_tap, android_long_press, android_swipe, android_type_text
+- android_list_user_apps, android_ui_summary, android_click_text
+- android_press_key, android_launch_app, android_stop_app
+- android_run_workflow, android_cancel_workflow
+
+Input bounds, isError failures, shared per-device operation locks, screenshot response limits, and workflow preflight validation are implemented. See docs/mcp-setup.md and docs/mcp-setup.fa.md for the English and Persian setup guides.
 
 The implemented transport is local stdio. Streamable HTTP, network authentication and remote access are not implemented yet. A local MCP server is not automatically accessible from ChatGPT or another remote agent; a supported secure connection route is required.
 
@@ -108,4 +109,4 @@ hermes mcp add android-control-bridge --command /absolute/path/to/acb-mcp
 hermes mcp list
 hermes mcp test android-control-bridge
 ```
-Enable the discovered tools when prompted, then start a new Hermes session (or reload MCP in an existing session). The project was connected and all six tools were discovered successfully with Hermes on the development host. The MCP test verified transport connectivity and tool discovery; a full model-driven agent action remains a separate end-to-end acceptance test.
+Enable the discovered tools when prompted, then start a new Hermes session (or reload MCP in an existing session). The project was connected and all fourteen tools were discovered successfully with Hermes on the development host. The MCP test verified transport connectivity and tool discovery. Device discovery, screenshot, UI summary, touch gestures, and workflow execution were tested directly through MCP on Huawei; a full model-driven Hermes session remains to be validated.
