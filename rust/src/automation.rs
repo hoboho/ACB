@@ -271,6 +271,25 @@ mod tests {
     }
 
     #[test]
+    fn cancellation_is_observed_during_delay() {
+        let engine = AutomationEngine::default();
+        let worker = engine.clone();
+        let handle = std::thread::spawn(move || {
+            worker.execute(
+                "no-device",
+                &Workflow {
+                    name: "mid-cancel".into(),
+                    steps: vec![WorkflowStep::Delay { duration_ms: 2_000 }],
+                },
+            )
+        });
+        std::thread::sleep(Duration::from_millis(75));
+        engine.cancel();
+        let error = handle.join().unwrap().unwrap_err();
+        assert!(error.0.contains("cancelled"));
+    }
+
+    #[test]
     fn workflow_validation_rejects_invalid_later_step_before_execution() {
         let workflow = Workflow {
             name: "preflight".into(),

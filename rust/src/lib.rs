@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod automation;
 pub mod connectivity;
 pub mod control;

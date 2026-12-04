@@ -43,6 +43,16 @@ impl AdbClient {
     }
 
     fn execute(&self, args: &[&str]) -> Result<Output, AdbError> {
+        let audit_context = crate::audit::audit_context(args);
+        if let Some((serial, _)) = &audit_context {
+            let allowlist = std::env::var("ACB_ALLOWED_DEVICES").ok();
+            if !crate::audit::device_allowed(serial, allowlist.as_deref()) {
+                return Err(AdbError(format!(
+                    "device is not in ACB_ALLOWED_DEVICES allowlist: {}",
+                    crate::audit::device_reference_for_error(serial)
+                )));
+            }
+        }
         let mut child = Command::new(&self.executable)
             .args(args)
             .stdout(Stdio::piped())
@@ -79,6 +89,9 @@ impl AdbClient {
                     let _ = child.wait();
                     let _ = out_reader.join();
                     let _ = err_reader.join();
+                    if let Some((serial, operation)) = &audit_context {
+                        crate::audit::record_adb_operation(serial, operation, "timeout");
+                    }
                     return Err(AdbError(format!(
                         "ADB command timed out after {} ms",
                         self.timeout.as_millis()
@@ -107,9 +120,15 @@ impl AdbClient {
             stderr,
         };
         if !output.status.success() {
+            if let Some((serial, operation)) = &audit_context {
+                crate::audit::record_adb_operation(serial, operation, "error");
+            }
             return Err(AdbError(
                 String::from_utf8_lossy(&output.stderr).trim().to_owned(),
             ));
+        }
+        if let Some((serial, operation)) = &audit_context {
+            crate::audit::record_adb_operation(serial, operation, "success");
         }
         Ok(output)
     }

@@ -18,6 +18,10 @@ A device-agnostic Android automation bridge that exposes safe, verifiable device
 - Phase 3: core complete; UI Automator capture, typed selectors, exact semantic click, rotation-aware bounds validation, 8 MiB XML and 20,000-node limits, and temporary hierarchy-file cleanup implemented. Screenshot capture is available as the visual fallback for agent-side image interpretation; OCR is not bundled.
 - Phase 4: core complete; bounded 1–50-step workflows, full preflight validation, per-step timing, semantic click, bounded UI wait, key dispatch, app lifecycle, cancellable delay and cancellation request implemented. ADB commands have a 15-second timeout; automatic retries are disabled for non-idempotent actions.
 
+- Phase 5: passed for local stdio; 14 MCP tools, structured tool errors, setup docs in English/Persian, and Hermes transport discovery verified.
+- Phase 6: Hermes is connected and discovers all 14 tools. Full model-driven execution is blocked: Hermes custom:hermes points to 127.0.0.1:31415, where no provider process is listening; no valid alternate model credentials are configured.
+- Phase 7: in progress; privacy-minimizing JSONL ADB audit log, 5 MiB rotation, Unix mode 0600, truncated SHA-256 device references, optional ACB_ALLOWED_DEVICES allowlist, third-party-only force-stop policy, and per-device concurrency/cancellation tests implemented. Human approval UI and dual-device/landscape hardware acceptance remain.
+
 ## Build and test
 ```bash
 cargo test
@@ -59,10 +63,13 @@ The CLI currently exposes text-based semantic click with `--ui-click-text TEXT`.
 
 A selector that matches zero or multiple elements fails closed; no coordinate guess is made.
 
+## Audit log
+Device-scoped ADB operations are recorded to data/audit.jsonl (override with ACB_AUDIT_LOG). The log stores operation categories and outcomes with truncated SHA-256 device references; it excludes typed text, screenshots, screen contents, package names and raw ADB arguments. It rotates at approximately 5 MiB. Unix files are created with mode 0600. Set ACB_ALLOWED_DEVICES to a comma-separated list of permitted ADB serials to restrict which phones ACB may control. Audit failures warn on stderr but do not block actions.
+
 ## Safety principles
 - Prefer semantic UI selectors over coordinates.
 - Serialize actions per device.
-- Require explicit approval for destructive, financial, messaging, or account-security actions.
+- Require the trusted MCP client/agent to obtain user approval before consequential UI actions; ACB stdio does not provide an interactive approval UI.
 - Keep secrets, screenshots, personal data, and sensitive logs out of source control.
 
 ## Local MCP server

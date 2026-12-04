@@ -160,6 +160,15 @@ impl AndroidController {
 
     pub fn stop_app(&self, serial: &str, package: &str) -> Result<ActionResult, AdbError> {
         validate_package(package)?;
+        let installed_user_apps = self.list_user_apps(serial)?;
+        if !installed_user_apps
+            .iter()
+            .any(|installed| installed == package)
+        {
+            return Err(AdbError(
+                "force-stop is restricted to third-party user-installed packages".into(),
+            ));
+        }
         self.perform(serial, "stop_app", &["am", "force-stop", package])
     }
 

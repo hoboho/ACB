@@ -77,6 +77,12 @@ Wait timeout is limited to 1–300000 ms; polling interval 1–10000 ms; delay 0
 - Text input currently supports a constrained ASCII subset. Unicode requires a separately installed and explicitly configured IME helper.
 - Each device has a shared operation lock across controller, UI inspector, and workflow execution.
 
+## Audit logging and access policy
+
+Device-scoped ADB operations are recorded as JSONL events in data/audit.jsonl. Override the location with ACB_AUDIT_LOG. The log rotates at approximately 5 MiB. Device serials are represented by truncated SHA-256 references; typed text, screen contents, screenshots, raw ADB arguments, and package names are not recorded. Audit write failures emit a stderr warning and do not block the device action; this log is operational observability, not tamper-proof compliance evidence.
+
+Set ACB_ALLOWED_DEVICES to a comma-separated list of permitted ADB serials to restrict access at the ADB boundary; when set, all other devices are rejected. On Unix hosts, the audit file is created with mode 0600. Force-stop is restricted to packages reported as third-party user-installed apps. The MCP client must obtain explicit user approval before consequential clicks/taps (for example payments, sending, deletion, or account-security changes); ACB stdio does not provide an interactive approval UI. No uninstall, clear-data, or other destructive app-management tool is exposed.
+
 ## Current transport scope
 
 Local stdio is implemented and tested with Hermes. Streamable HTTP, remote authentication, TLS termination, per-client authorization, and a supported ChatGPT connector route are not implemented. Do not expose the stdio process over a network using an unauthenticated wrapper.
