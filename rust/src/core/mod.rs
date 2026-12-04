@@ -1,4 +1,4 @@
-mod device_manager;
 mod device_locks;
-pub use device_manager::{DeviceManager, DeviceRecord};
+mod device_manager;
 pub use device_locks::DeviceLockManager;
+pub use device_manager::{DeviceManager, DeviceRecord};

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
 use std::io::Read;
+use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -16,7 +16,9 @@ pub struct AdbDevice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdbError(pub String);
 impl fmt::Display for AdbError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{}", self.0) }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
 }
 impl std::error::Error for AdbError {}
 
@@ -27,12 +29,17 @@ pub struct AdbClient {
 }
 
 impl Default for AdbClient {
-    fn default() -> Self { Self::new("adb", Duration::from_secs(15)) }
+    fn default() -> Self {
+        Self::new("adb", Duration::from_secs(15))
+    }
 }
 
 impl AdbClient {
     pub fn new(executable: impl Into<PathBuf>, timeout: Duration) -> Self {
-        Self { executable: executable.into(), timeout }
+        Self {
+            executable: executable.into(),
+            timeout,
+        }
     }
 
     fn execute(&self, args: &[&str]) -> Result<Output, AdbError> {
@@ -44,21 +51,38 @@ impl AdbClient {
             .map_err(|e| AdbError(format!("failed to execute ADB: {e}")))?;
         // Drain both pipes concurrently: screencap output can exceed the OS pipe
         // buffer, otherwise the child blocks before it can exit.
-        let mut stdout = child.stdout.take().ok_or_else(|| AdbError("failed to capture ADB stdout".into()))?;
-        let mut stderr = child.stderr.take().ok_or_else(|| AdbError("failed to capture ADB stderr".into()))?;
-        let out_reader = thread::spawn(move || { let mut bytes = Vec::new(); stdout.read_to_end(&mut bytes).map(|_| bytes) });
-        let err_reader = thread::spawn(move || { let mut bytes = Vec::new(); stderr.read_to_end(&mut bytes).map(|_| bytes) });
+        let mut stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| AdbError("failed to capture ADB stdout".into()))?;
+        let mut stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| AdbError("failed to capture ADB stderr".into()))?;
+        let out_reader = thread::spawn(move || {
+            let mut bytes = Vec::new();
+            stdout.read_to_end(&mut bytes).map(|_| bytes)
+        });
+        let err_reader = thread::spawn(move || {
+            let mut bytes = Vec::new();
+            stderr.read_to_end(&mut bytes).map(|_| bytes)
+        });
         let started = Instant::now();
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
-                Ok(None) if started.elapsed() < self.timeout => thread::sleep(Duration::from_millis(20)),
+                Ok(None) if started.elapsed() < self.timeout => {
+                    thread::sleep(Duration::from_millis(20))
+                }
                 Ok(None) => {
                     let _ = child.kill();
                     let _ = child.wait();
                     let _ = out_reader.join();
                     let _ = err_reader.join();
-                    return Err(AdbError(format!("ADB command timed out after {} ms", self.timeout.as_millis())));
+                    return Err(AdbError(format!(
+                        "ADB command timed out after {} ms",
+                        self.timeout.as_millis()
+                    )));
                 }
                 Err(error) => {
                     let _ = child.kill();
@@ -69,13 +93,23 @@ impl AdbClient {
                 }
             }
         };
-        let stdout = out_reader.join().map_err(|_| AdbError("ADB stdout reader panicked".into()))?
+        let stdout = out_reader
+            .join()
+            .map_err(|_| AdbError("ADB stdout reader panicked".into()))?
             .map_err(|e| AdbError(format!("failed reading ADB stdout: {e}")))?;
-        let stderr = err_reader.join().map_err(|_| AdbError("ADB stderr reader panicked".into()))?
+        let stderr = err_reader
+            .join()
+            .map_err(|_| AdbError("ADB stderr reader panicked".into()))?
             .map_err(|e| AdbError(format!("failed reading ADB stderr: {e}")))?;
-        let output = Output { status, stdout, stderr };
+        let output = Output {
+            status,
+            stdout,
+            stderr,
+        };
         if !output.status.success() {
-            return Err(AdbError(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
+            return Err(AdbError(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ));
         }
         Ok(output)
     }
@@ -96,18 +130,29 @@ impl AdbClient {
     }
 
     pub fn parse_devices_output(output: &str) -> Vec<AdbDevice> {
-        output.lines().filter_map(|line| {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with("List of devices") { return None; }
-            let mut parts = line.split_whitespace();
-            let serial = parts.next()?.to_owned();
-            let state = parts.next()?.to_owned();
-            let attributes = parts.filter_map(|part| {
-                let (key, value) = part.split_once(':')?;
-                Some((key.to_owned(), value.to_owned()))
-            }).collect();
-            Some(AdbDevice { serial, state, attributes })
-        }).collect()
+        output
+            .lines()
+            .filter_map(|line| {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with("List of devices") {
+                    return None;
+                }
+                let mut parts = line.split_whitespace();
+                let serial = parts.next()?.to_owned();
+                let state = parts.next()?.to_owned();
+                let attributes = parts
+                    .filter_map(|part| {
+                        let (key, value) = part.split_once(':')?;
+                        Some((key.to_owned(), value.to_owned()))
+                    })
+                    .collect();
+                Some(AdbDevice {
+                    serial,
+                    state,
+                    attributes,
+                })
+            })
+            .collect()
     }
 
     pub fn shell(&self, serial: &str, args: &[&str]) -> Result<String, AdbError> {

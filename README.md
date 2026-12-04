@@ -1,4 +1,6 @@
 # Android Control Bridge
+[فارسی](README.fa.md) | [English](README.md)
+
 
 A device-agnostic Android automation bridge that exposes safe, verifiable device capabilities to AI agents through MCP.
 
@@ -62,3 +64,38 @@ A selector that matches zero or multiple elements fails closed; no coordinate gu
 - Serialize actions per device.
 - Require explicit approval for destructive, financial, messaging, or account-security actions.
 - Keep secrets, screenshots, personal data, and sensitive logs out of source control.
+
+## Local MCP server
+
+Prerequisites:
+- A compatible Rust toolchain (see `rust-version` in `Cargo.toml`).
+- Android Debug Bridge (ADB) installed and available on `PATH`.
+- USB debugging or Wireless Debugging enabled, with the computer authorized on the phone.
+
+Run the stdio MCP server:
+```bash
+cargo run --release --bin acb-mcp
+```
+
+For an MCP client that supports local stdio servers, configure the built executable using its absolute path:
+```json
+{
+  "mcpServers": {
+    "android-control-bridge": {
+      "command": "/absolute/path/to/acb-mcp"
+    }
+  }
+}
+```
+
+Current MCP tools:
+- `android_list_devices`: list ADB devices and connection state.
+- `android_ui_summary`: return aggregate UI counts and package names, without exposing raw visible text.
+- `android_click_text`: click exactly one enabled/clickable element matching exact visible text; fails closed on missing or ambiguous matches.
+- `android_press_key`: dispatch an allow-listed Android navigation or volume key.
+- `android_launch_app`: launch an installed application by package name.
+- `android_stop_app`: force-stop an application without uninstalling it or deleting its data.
+
+The implemented transport is local stdio. Streamable HTTP, network authentication and remote access are not implemented yet. A local MCP server is not automatically accessible from ChatGPT or another remote agent; a supported secure connection route is required.
+
+See [Persian documentation](README.fa.md) for the equivalent Persian-language README.
