@@ -1,0 +1,18 @@
+[package]
+name = "android-control-bridge"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Device-agnostic Android automation bridge for AI agents"
+license = "MIT"
+
+[lib]
+name = "android_bridge"
+path = "rust/src/lib.rs"
+
+[[bin]]
+name = "acb"
+path = "rust/src/bin/acb.rs"
+
+[dependencies]
+roxmltree = "0.20"

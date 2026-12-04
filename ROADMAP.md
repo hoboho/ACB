@@ -1,0 +1,53 @@
+# Android Control Bridge — Roadmap
+
+## Objective
+Build a reusable, device-agnostic Android automation bridge that exposes safe, verifiable capabilities to AI agents through MCP.
+
+## Architecture
+1. Connectivity: ADB over USB and optionally Wireless Debugging.
+2. Device control: screenshots, touch, gestures, text entry, navigation, app launch/stop.
+3. UI intelligence: UI hierarchy/selectors first; visual fallback where needed.
+4. Automation: workflows, state, retries, timeouts, verification, cancellation and recovery.
+5. MCP interface: stable, documented tools independent of agent.
+6. Integrations: Hermes first; ChatGPT through a supported secure connector route.
+
+## Technology direction
+- Rust for core, device manager, control engine, automation, security and MCP server.
+- ADB for transport and baseline controls.
+- UI Automator evaluated for semantic UI inspection and interaction.
+- scrcpy optional for live viewing/debugging, not a runtime dependency.
+- SQLite for local state and audit history when persistence is introduced.
+- Python implementation was an initial scaffold and is being retired; it is not part of the runtime architecture.
+
+## Phases
+
+### Phase 0 — Environment & Device Audit — PASSED
+Host/device capabilities documented in `docs/environment-report.md` and `data/device-audit.json`. Read-only properties, screenshot and UI hierarchy probes succeeded. No dependencies were installed and no system settings changed during audit.
+
+### Phase 1 — Universal Device Manager — PASSED
+Rust ADB client, device discovery/parser, device records, USB/TCP-IP classification, property inspection, CLI and parser tests implemented. Two physical devices (Samsung SM-A720F and Huawei BAC-L21) were discovered and independently inspected through the Rust CLI. Both returned distinct serials, manufacturer/model/Android/API/display properties. Independent screenshot capture was also verified on both devices. Multi-device hardware acceptance passed.
+
+### Phase 2 — Android Control Engine — IN PROGRESS
+Implemented typed Rust APIs for screenshot, tap, long press, swipe, navigation keys, constrained ASCII text input, third-party app listing, launch and force-stop, plus structured action results and coordinate/package/text validation. Screenshot capture was verified on both physical devices. ADB subprocess pipe handling was corrected for large binary screenshots. Per-device operation locks serialize actions on the same phone while allowing independent operations across phones; coordinate validation and touch dispatch now execute under the same lock to eliminate a validation/action race. Hardware-verified on Huawei BAC-L21: user-app enumeration and HOME key dispatch succeeded; screenshot capture remains verified on both previously connected physical devices. Tap/swipe/long-press and launch/force-stop still need targeted hardware verification. Unicode text input requires a dedicated IME/helper and is intentionally rejected rather than corrupted.
+
+### Phase 3 — UI Intelligence — IN PROGRESS
+Implemented UI Automator hierarchy capture over ADB, temporary remote XML cleanup (including cleanup attempts after dump/read failures), XML parsing with `roxmltree`, typed semantic node attributes, bounds/center extraction, and exact-match selectors for text, resource ID, and content description. Added semantic click operations that require exactly one enabled/clickable match, valid non-empty bounds, and an on-screen center; hierarchy capture, resolution and tap are serialized together within the inspector. Hardware validation on Huawei BAC-L21 succeeded both on the lock/System UI surface (67 nodes) and on the unlocked launcher/home surface (33 nodes, 11 clickable, 2 scrollable; visible packages limited to launcher and Persian calendar). The CLI reports aggregate metadata only; raw hierarchy text is treated as sensitive. Remaining: selector wait semantics, shared locking across independently constructed controller/inspector instances, rotation/display mapping, robust XML limits, and screenshot-vision fallback. Semantic click methods are implemented but intentionally not exercised on the user's live screen without permission.
+
+### Phase 4 — Automation Engine
+Workflow execution, state checks, timeouts, retries, cancellation, recovery and post-action verification.
+
+### Phase 5 — MCP Server
+Documented schema-validated tools, per-device serialization and permission checks.
+
+### Phase 6 — Agent Integration
+Hermes integration, followed by a supported secure ChatGPT tool-access route.
+
+### Phase 7 — Reliability, Security & Multi-Device
+Authentication for networked use, least-privilege policies, approval gates, audit logs, device locks, compatibility tests and recovery.
+
+## Engineering rules
+- Validate each phase before marking it complete.
+- Keep host-side code and device-side changes separate and documented.
+- Never silently perform destructive, financial, messaging or account-security actions.
+- Prefer official Android interfaces and document API/OEM compatibility.
+- Do not commit secrets, device identifiers, personal data, screenshots or sensitive logs.

@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.log
+logs/*
+data/*
+!data/.gitkeep
+*.png
+*.jpg
+*.jpeg
+*.webp
+.DS_Store
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Rust build artifacts
+/target/
