@@ -13,7 +13,8 @@ A device-agnostic Android automation bridge that exposes safe, verifiable device
 - Rust migration: core ADB client and universal device manager implemented.
 - Phase 1: passed; two physical Android devices independently discovered, inspected, and screenshot-tested.
 - Phase 2: in progress; control APIs, app enumeration, HOME key dispatch and screenshot capture verified. Coordinate validation and touch dispatch are atomic under the per-device lock; touch gestures and app lifecycle actions still require hardware verification.
-- Phase 3: in progress; UI Automator hierarchy capture, typed node parsing, bounds, exact-match selectors, and guarded semantic click methods implemented. Huawei hardware hierarchy capture verified on lock screen and unlocked launcher; semantic click was hardware-verified by opening the launcher app drawer and Calculator, confirming the Calculator package in the hierarchy, then returning HOME and confirming the launcher state. The CLI exposes `--ui-click-text TEXT`.
+- Phase 3: in progress; UI Automator hierarchy capture, typed node parsing, bounds, exact-match selectors, and guarded semantic click methods implemented. Huawei hardware hierarchy capture verified on lock screen and unlocked launcher; semantic click was hardware-verified by opening the launcher app drawer and Calculator, confirming the Calculator package in the hierarchy, then returning HOME and confirming the launcher state.
+- Phase 4: in progress; sequential workflow engine supports semantic click, bounded wait-for-text, key dispatch, app launch/stop and cancellable delay. Huawei smoke test passed for HOME followed by waiting for the launcher App drawer label. Automatic action retries are intentionally disabled until idempotency and verification policies are defined. The CLI exposes `--ui-click-text TEXT`.
 
 ## Build and test
 ```bash
