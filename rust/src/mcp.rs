@@ -7,7 +7,7 @@ use crate::{
 use rmcp::{
     ServerHandler,
     handler::server::wrapper::Parameters,
-    model::{CallToolResult, ContentBlock, Implementation, ServerConfig},
+    model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
     schemars, tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
@@ -206,9 +206,8 @@ impl AcbMcpServer {
 #[tool_handler]
 impl ServerHandler for AcbMcpServer {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::default().with_server_info(Implementation::new(
-            "android-control-bridge",
-            env!("CARGO_PKG_VERSION"),
-        ))
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(
+            Implementation::new("android-control-bridge", env!("CARGO_PKG_VERSION")),
+        )
     }
 }

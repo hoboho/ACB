@@ -39,8 +39,8 @@ Added a Rust workflow model and sequential automation engine with semantic click
 ### Phase 5 — MCP Server — CORE IMPLEMENTATION COMPLETE; HARDENING REMAINS
 Implemented an MCP stdio server using rmcp with six tools: device discovery, UI summary, semantic text click, navigation key, app launch and force-stop. MCP tool execution failures are returned with isError=true. Server identity is android-control-bridge 0.1.0. Protocol initialize, tools/list, live device discovery and UI summary were verified against Huawei BAC-L21. Hardware tests also launched and force-stopped Calculator; an invalid key returned an MCP tool error. Remaining: add formal MCP regression tests, tighten input bounds and error taxonomy, add setup documentation and test additional client integrations. Local stdio only; network transport and authentication are not implemented.
 
-### Phase 6 — Agent Integration
-Hermes integration, followed by a supported secure ChatGPT tool-access route.
+### Phase 6 — Agent Integration — IN PROGRESS
+Hermes Agent is installed on the development host, ACB was registered as a local stdio MCP server, all six tools were enabled, and hermes mcp test verified connectivity and discovery. Full model-driven tool invocation remains to be validated. Next: test a new Hermes session using android_list_devices, then evaluate the supported secure ChatGPT tool-access route.
 
 ### Phase 7 — Reliability, Security & Multi-Device
 Authentication for networked use, least-privilege policies, approval gates, audit logs, device locks, compatibility tests and recovery.

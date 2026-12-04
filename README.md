@@ -99,3 +99,13 @@ Current MCP tools:
 The implemented transport is local stdio. Streamable HTTP, network authentication and remote access are not implemented yet. A local MCP server is not automatically accessible from ChatGPT or another remote agent; a supported secure connection route is required.
 
 See [Persian documentation](README.fa.md) for the equivalent Persian-language README.
+
+### Hermes Agent integration
+
+On a machine with Hermes Agent installed, register the local server:
+```bash
+hermes mcp add android-control-bridge --command /absolute/path/to/acb-mcp
+hermes mcp list
+hermes mcp test android-control-bridge
+```
+Enable the discovered tools when prompted, then start a new Hermes session (or reload MCP in an existing session). The project was connected and all six tools were discovered successfully with Hermes on the development host. The MCP test verified transport connectivity and tool discovery; a full model-driven agent action remains a separate end-to-end acceptance test.
