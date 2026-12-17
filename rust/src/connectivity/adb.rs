@@ -30,8 +30,27 @@ pub struct AdbClient {
 
 impl Default for AdbClient {
     fn default() -> Self {
-        Self::new("adb", Duration::from_secs(15))
+        Self::new(resolve_adb_executable(), Duration::from_secs(15))
     }
+}
+
+/// Resolve ADB without depending on the caller's working directory.
+/// Explicit override wins, then a bundled platform-tools directory beside
+/// the executable, then the developer's system PATH.
+fn resolve_adb_executable() -> PathBuf {
+    if let Some(path) = std::env::var_os("ACB_ADB_PATH") {
+        return PathBuf::from(path);
+    }
+    let executable_name = if cfg!(windows) { "adb.exe" } else { "adb" };
+    if let Ok(current_exe) = std::env::current_exe() {
+        if let Some(parent) = current_exe.parent() {
+            let bundled = parent.join("platform-tools").join(executable_name);
+            if bundled.is_file() {
+                return bundled;
+            }
+        }
+    }
+    PathBuf::from(executable_name)
 }
 
 impl AdbClient {
