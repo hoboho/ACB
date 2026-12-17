@@ -24,94 +24,16 @@ The client launches `acb-mcp` as a child process. ACB invokes ADB on the same ho
 - ACB does not need an API key, model provider, Hermes installation, or cloud account.
 - ACB does not currently expose a network endpoint. A remote/cloud agent cannot directly launch a local stdio process on your computer unless that agent/client provides a supported local-host or secure remote-connector mechanism.
 
-## 2. Install the prerequisites
+## 2. Install the ready-to-use package (Windows and Linux)
 
-### 2.1 Android Debug Bridge (ADB)
+Official release packages bundle ACB and Android Platform-Tools. No separate Rust/Cargo/ADB installation is required.
 
-Install Android SDK Platform-Tools from the official Android page:
+- **Windows x86_64:** Extract the ZIP and run `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1` in PowerShell. Install location: `%LOCALAPPDATA%\\Programs\\ACB`.
+- **Linux x86_64:** Extract the tar.gz and run `./install.sh`. Install location: `~/.local/share/acb`, with executable symlink at `~/.local/bin/acb-mcp`.
 
-https://developer.android.com/tools/releases/platform-tools
+## 3. Prepare the Android device
 
-Make sure `adb` is available in your terminal's PATH. Check:
-
-```bash
-adb version
-adb devices -l
-```
-
-Platform-specific notes:
-
-- **Windows:** Download the Windows Platform-Tools ZIP, extract it to a stable folder (for example `C:\\Android\\platform-tools`), and add that folder to your user PATH. Open a new terminal after changing PATH.
-- **macOS:** Install the official Platform-Tools package or use the Android SDK installation. Ensure the `platform-tools` directory is on PATH.
-- **Linux:** Install Platform-Tools using the official archive or your distribution's package manager. Ensure the `adb` executable is on PATH. Some distributions require additional USB udev rules for non-root access.
-
-Do not run ADB as root merely to bypass device authorization. Follow your operating system's USB permission guidance.
-
-### 2.2 Rust toolchain
-
-If building from source, install Rust and Cargo using:
-
-https://www.rust-lang.org/tools/install
-
-Check:
-
-```bash
-rustc --version
-cargo --version
-```
-
-The repository currently declares Rust 1.88 or newer. A compatible current stable toolchain is recommended.
-
-### 2.3 Prepare the Android device
-
-On the phone/tablet:
-
-1. Open Settings → About phone/tablet.
-2. Enable Developer options (the exact steps vary by manufacturer).
-3. In Developer options, enable USB debugging.
-4. Connect the device with a data-capable USB cable.
-5. Unlock the device and approve the computer's RSA debugging prompt.
-
-Verify:
-
-```bash
-adb devices -l
-```
-
-The device must show state `device`.
-
-- `unauthorized`: unlock the device and approve the prompt on its screen.
-- `offline`: reconnect the cable, check USB debugging, and restart the ADB server if necessary using `adb kill-server` followed by `adb start-server`.
-- No device listed: check the cable, USB mode, drivers (Windows), and host USB permissions (Linux).
-
-Never bypass Android's authorization prompt.
-
-## 3. Get and build ACB
-
-Clone the repository:
-
-```bash
-git clone https://github.com/hoboho/ACB.git
-cd ACB
-```
-
-Build the MCP server in release mode:
-
-```bash
-cargo build --release --bin acb-mcp
-```
-
-Expected executable:
-
-- Linux/macOS: `target/release/acb-mcp`
-- Windows: `target\\release\\acb-mcp.exe`
-
-Find the absolute path:
-
-- Linux/macOS: from the repository directory run `pwd`, then append `/target/release/acb-mcp`.
-- Windows PowerShell: run `(Resolve-Path .).Path`, then append `\target\release\acb-mcp.exe`.
-
-Keep the repository and executable in a stable location. If you rebuild ACB, the executable at this path is replaced.
+Enable Developer options and USB debugging, then approve the computer's RSA authorization prompt on the phone. Android authorization cannot be skipped or bypassed.
 
 ## 4. Configure your MCP client
 
