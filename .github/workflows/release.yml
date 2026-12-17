@@ -2,15 +2,12 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
-
+    tags: ['v*']
 permissions:
   contents: write
-
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.target }} self-contained package
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -18,12 +15,10 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-          - os: macos-13
-            target: x86_64-apple-darwin
-          - os: macos-14
-            target: aarch64-apple-darwin
+            archive: linux
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            archive: windows
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -34,30 +29,65 @@ jobs:
           key: ${{ matrix.target }}
       - name: Build MCP server
         run: cargo build --locked --release --target ${{ matrix.target }} --bin acb-mcp
-      - name: Package Unix binary
-        if: runner.os != 'Windows'
+      - name: Download Android Platform-Tools (Linux)
+        if: matrix.archive == 'linux'
         shell: bash
         run: |
-          mkdir -p package
-          cp target/${{ matrix.target }}/release/acb-mcp package/acb-mcp
-          tar -czf acb-${{ matrix.target }}.tar.gz -C package acb-mcp
-          sha256sum acb-${{ matrix.target }}.tar.gz > acb-${{ matrix.target }}.tar.gz.sha256
-      - name: Package Windows binary
-        if: runner.os == 'Windows'
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-tools-latest-linux.zip -o platform-tools.zip
+          unzip -q platform-tools.zip -d package
+          chmod +x package/platform-tools/adb
+      - name: Download Android Platform-Tools (Windows)
+        if: matrix.archive == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile platform-tools.zip
+          Expand-Archive platform-tools.zip -DestinationPath package -Force
+      - name: Package Linux installer
+        if: matrix.archive == 'linux'
+        shell: bash
+        run: |
+          cp target/${{ matrix.target }}/release/acb-mcp package/acb-mcp
+          cat > package/install.sh <<'INSTALL'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ROOT="$(cd "$(dirname "$0")" && pwd)"
+          DEST="${HOME}/.local/share/acb"
+          mkdir -p "$DEST" "${HOME}/.local/bin"
+          cp -a "$ROOT/." "$DEST/"
+          chmod +x "$DEST/acb-mcp" "$DEST/platform-tools/adb"
+          ln -sf "$DEST/acb-mcp" "${HOME}/.local/bin/acb-mcp"
+          echo "ACB installed at $DEST"
+          echo "MCP stdio command: $DEST/acb-mcp"
+          echo "Add ${HOME}/.local/bin to PATH if needed."
+          echo "Enable USB debugging and approve this computer on the Android device."
+          INSTALL
+          chmod +x package/install.sh
+          tar -czf acb-linux-x86_64.tar.gz -C package .
+          sha256sum acb-linux-x86_64.tar.gz > acb-linux-x86_64.tar.gz.sha256
+      - name: Package Windows installer
+        if: matrix.archive == 'windows'
+        shell: pwsh
+        run: |
           Copy-Item "target/${{ matrix.target }}/release/acb-mcp.exe" package/acb-mcp.exe
-          Compress-Archive -Path package/acb-mcp.exe -DestinationPath acb-${{ matrix.target }}.zip
-          $hash = (Get-FileHash "acb-${{ matrix.target }}.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  acb-${{ matrix.target }}.zip" | Out-File -Encoding ascii acb-${{ matrix.target }}.zip.sha256
+          @'
+          $ErrorActionPreference = "Stop"
+          $Source = Split-Path -Parent $MyInvocation.MyCommand.Path
+          $Destination = Join-Path $env:LOCALAPPDATA "Programs\ACB"
+          New-Item -ItemType Directory -Force $Destination | Out-Null
+          Copy-Item (Join-Path $Source "*") $Destination -Recurse -Force
+          Write-Host "ACB installed at $Destination"
+          Write-Host "MCP stdio command: $Destination\acb-mcp.exe"
+          Write-Host "Enable USB debugging and approve this computer on the Android device."
+          '@ | Set-Content package/Install-ACB.ps1
+          Compress-Archive -Path package/* -DestinationPath acb-windows-x86_64.zip -Force
+          $hash = (Get-FileHash "acb-windows-x86_64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  acb-windows-x86_64.zip" | Out-File -Encoding ascii acb-windows-x86_64.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: acb-${{ matrix.target }}
-          path: |
-            acb-${{ matrix.target }}.*
+          name: acb-${{ matrix.archive }}-x86_64
+          path: acb-*.*
           if-no-files-found: error
-
   publish:
     name: Publish GitHub release
     needs: build
