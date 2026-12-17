@@ -19,83 +19,16 @@ The current release uses **local MCP over stdio**:
 
 You do not need Hermes, a model API key, or a particular AI provider. You do need an MCP-compatible client that supports local stdio servers.
 
-## Quick start
+## Quick install (Windows and Linux)
 
-These steps are written for a Linux/macOS shell. Windows instructions are included in the [full setup guide](docs/mcp-setup.md#1-install-the-prerequisites), but Windows builds have not yet been independently validated in CI; Linux is the currently exercised development environment.
+Official release packages include the ACB executable and Android Platform-Tools. Users do not need to install Rust, Cargo, or ADB separately.
 
-### 1. Install the prerequisites
+- **Windows x86_64:** Extract the ZIP and run `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1` in PowerShell.
+- **Linux x86_64:** Extract the tar.gz and run `./install.sh`.
+- Register the installed executable as a local stdio MCP server in your MCP client.
+- On Android, enable Developer options and USB debugging, then approve the computer's RSA authorization prompt.
 
-Install:
-
-1. **Android SDK Platform-Tools (ADB)** from the [official Android developer site](https://developer.android.com/tools/releases/platform-tools).
-2. **Rust and Cargo** using the [official Rust installation instructions](https://www.rust-lang.org/tools/install).
-3. Git, if you plan to clone the source repository.
-
-On the Android device:
-
-1. Enable Developer options.
-2. Enable USB debugging.
-3. Connect the phone and approve the computer's debugging authorization prompt.
-
-Check the connection:
-
-```bash
-adb devices -l
-```
-
-Your device must appear with state `device`. Do not continue while it says `unauthorized` or `offline`.
-
-### 2. Download and build ACB
-
-```bash
-git clone https://github.com/hoboho/ACB.git
-cd ACB
-cargo build --release --bin acb-mcp
-```
-
-The MCP executable is:
-
-```text
-./target/release/acb-mcp
-```
-
-Use its **absolute path** in your MCP client configuration. For example:
-
-```bash
-pwd
-```
-
-Then append `/target/release/acb-mcp` to the printed repository path.
-
-### 3. Register ACB in your MCP client
-
-Open the MCP server settings in your AI agent/client and add a **local stdio** server. The common JSON shape is:
-
-```json
-{
-  "mcpServers": {
-    "android-control-bridge": {
-      "command": "/ABSOLUTE/PATH/TO/ACB/target/release/acb-mcp"
-    }
-  }
-}
-```
-
-Replace the example path with the real absolute path on your machine. Client configuration formats and settings locations differ; use the client's official MCP documentation if it expects a different format. Do not paste this JSON into a chat prompt—the configuration belongs in the client's MCP/server settings.
-
-Save the configuration, enable the ACB tools, and restart/reload the agent session if required by that client.
-
-### 4. Verify the tools
-
-Ask your agent:
-
-```text
-Use the android-control-bridge MCP server.
-Call android_list_devices and report the connected Android devices.
-Do not interact with the screen or change anything.
-```
-
-If the agent calls `android_list_devices` and returns your connected device, the basic integration is working. Then you can try the read-only `android_ui_summary` tool.
+Release packages target Windows x86_64 and Linux x86_64 only. macOS is not part of the build, CI, or release scope.
 
 ## What ACB can do
 
