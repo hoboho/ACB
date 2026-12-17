@@ -19,83 +19,16 @@ ACB یک سرور متن‌باز و مستقل از سازنده و مدل دس
 
 به Hermes، کلید API مدل یا Provider خاصی نیاز ندارید. فقط باید از کلاینت MCP سازگار با سرور محلی stdio استفاده کنید.
 
-## شروع سریع
+## نصب سریع (Windows و Linux)
 
-مراحل زیر برای ترمینال Linux/macOS نوشته شده‌اند. راهنمای Windows نیز در [راهنمای کامل نصب](docs/mcp-setup.fa.md) آمده است. Workflow مربوط به CI هر سه سیستم‌عامل Linux، macOS و Windows را بررسی می‌کند؛ وضعیت جاری هر اجرا در نشان CI بالای این صفحه قابل مشاهده است. موفقیت CI به‌تنهایی جایگزین آزمون نصب روی دستگاه واقعی و کلاینت‌های MCP مختلف نیست.
+بسته‌های رسمی انتشار شامل فایل اجرایی ACB و Android Platform-Tools هستند؛ نصب جداگانه Rust، Cargo یا ADB لازم نیست.
 
-### ۱. نصب پیش‌نیازها
+- **Windows x86_64:** فایل ZIP را استخراج کنید و در PowerShell اجرا کنید: `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1`.
+- **Linux x86_64:** فایل tar.gz را استخراج و اجرا کنید: `./install.sh`.
+- مسیر فایل اجرایی نصب‌شده را در کلاینت MCP به‌عنوان سرور محلی stdio ثبت کنید.
+- روی گوشی Developer options و USB debugging را فعال و درخواست تأیید RSA رایانه را قبول کنید.
 
-این موارد را نصب کنید:
-
-1. **Android SDK Platform-Tools (ADB)** از [وب‌سایت رسمی توسعه‌دهندگان اندروید](https://developer.android.com/tools/releases/platform-tools).
-2. **Rust و Cargo** طبق [راهنمای رسمی نصب Rust](https://www.rust-lang.org/tools/install).
-3. Git، اگر می‌خواهید مخزن را Clone کنید.
-
-روی گوشی:
-
-1. Developer options را فعال کنید.
-2. USB debugging را روشن کنید.
-3. گوشی را متصل و درخواست مجوز Debugging رایانه را روی گوشی تأیید کنید.
-
-اتصال را بررسی کنید:
-
-```bash
-adb devices -l
-```
-
-دستگاه باید با وضعیت `device` نمایش داده شود. تا زمانی که وضعیت `unauthorized` یا `offline` است ادامه ندهید.
-
-### ۲. دریافت و ساخت ACB
-
-```bash
-git clone https://github.com/hoboho/ACB.git
-cd ACB
-cargo build --release --bin acb-mcp
-```
-
-فایل اجرایی MCP در این مسیر ساخته می‌شود:
-
-```text
-./target/release/acb-mcp
-```
-
-در تنظیمات کلاینت MCP باید **مسیر مطلق** این فایل را وارد کنید. برای دیدن مسیر مخزن:
-
-```bash
-pwd
-```
-
-سپس به مسیر چاپ‌شده، `/target/release/acb-mcp` را اضافه کنید.
-
-### ۳. ثبت ACB در کلاینت MCP
-
-در تنظیمات MCP یا MCP Servers مربوط به Agent، یک سرور **محلی از نوع stdio** اضافه کنید. قالب رایج JSON به این شکل است:
-
-```json
-{
-  "mcpServers": {
-    "android-control-bridge": {
-      "command": "/ABSOLUTE/PATH/TO/ACB/target/release/acb-mcp"
-    }
-  }
-}
-```
-
-مسیر نمونه را با مسیر واقعی سیستم خود جایگزین کنید. قالب و محل تنظیمات در کلاینت‌های مختلف متفاوت است؛ اگر کلاینت ساختار دیگری می‌خواهد، از راهنمای رسمی MCP همان کلاینت پیروی کنید. این JSON را در چت Agent وارد نکنید؛ باید در بخش تنظیمات سرورهای MCP قرار گیرد.
-
-تنظیمات را ذخیره کنید، ابزارهای ACB را فعال کنید و در صورت نیاز نشست Agent را Restart یا Reload کنید.
-
-### ۴. بررسی اتصال
-
-این درخواست را به Agent بدهید:
-
-```text
-از MCP server با نام android-control-bridge استفاده کن.
-ابزار android_list_devices را فراخوانی کن و دستگاه‌های اندرویدی متصل را گزارش بده.
-فعلاً با صفحه تعامل نکن و هیچ تغییری ایجاد نکن.
-```
-
-اگر Agent ابزار `android_list_devices` را فراخوانی کرد و دستگاه متصل را نشان داد، اتصال پایه برقرار است. سپس می‌توانید ابزار فقط‌خواندنی `android_ui_summary` را آزمایش کنید.
+فقط Windows x86_64 و Linux x86_64 پشتیبانی بسته انتشار هستند. macOS در محدوده ساخت، CI و انتشار نیست.
 
 ## قابلیت‌های ACB
 
