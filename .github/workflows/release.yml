@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-13
+            target: x86_64-apple-darwin
+          - os: macos-14
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build MCP server
+        run: cargo build --locked --release --target ${{ matrix.target }} --bin acb-mcp
+      - name: Package Unix binary
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p package
+          cp target/${{ matrix.target }}/release/acb-mcp package/acb-mcp
+          tar -czf acb-${{ matrix.target }}.tar.gz -C package acb-mcp
+          sha256sum acb-${{ matrix.target }}.tar.gz > acb-${{ matrix.target }}.tar.gz.sha256
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/acb-mcp.exe" package/acb-mcp.exe
+          Compress-Archive -Path package/acb-mcp.exe -DestinationPath acb-${{ matrix.target }}.zip
+          $hash = (Get-FileHash "acb-${{ matrix.target }}.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  acb-${{ matrix.target }}.zip" | Out-File -Encoding ascii acb-${{ matrix.target }}.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acb-${{ matrix.target }}
+          path: |
+            acb-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate checksums manifest
+        run: cat release-assets/*.sha256 > release-assets/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
