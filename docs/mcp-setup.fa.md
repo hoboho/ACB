@@ -24,94 +24,16 @@ Agent هوش مصنوعی / کلاینت MCP
 - ACB به API Key، Provider مدل، نصب Hermes یا حساب ابری نیاز ندارد.
 - ACB فعلاً Endpoint شبکه‌ای ارائه نمی‌کند. Agent ابری/راه‌دور نمی‌تواند مستقیماً یک فرایند stdio محلی را روی رایانه شما اجرا کند؛ مگر اینکه کلاینت آن سازوکار محلی یا Connector راه‌دور امن و پشتیبانی‌شده‌ای داشته باشد.
 
-## ۲. نصب پیش‌نیازها
+## ۲. نصب بسته آماده (Windows و Linux)
 
-### ۲.۱. نصب Android Debug Bridge (ADB)
+بسته رسمی شامل ACB و Android Platform-Tools است؛ نصب جداگانه Rust/Cargo/ADB لازم نیست.
 
-Android SDK Platform-Tools را از صفحه رسمی اندروید دریافت کنید:
+- **Windows x86_64:** ZIP را استخراج کنید و در PowerShell اجرا کنید: `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1`. مقصد نصب: `%LOCALAPPDATA%\\Programs\\ACB`.
+- **Linux x86_64:** آرشیو tar.gz را استخراج و `./install.sh` را اجرا کنید. مقصد نصب: `~/.local/share/acb` و لینک اجرایی: `~/.local/bin/acb-mcp`.
 
-https://developer.android.com/tools/releases/platform-tools
+## ۳. آماده‌سازی گوشی اندرویدی
 
-مطمئن شوید فرمان `adb` در PATH سیستم قرار دارد. بررسی:
-
-```bash
-adb version
-adb devices -l
-```
-
-نکات سیستم‌عامل:
-
-- **Windows:** فایل ZIP مربوط به Platform-Tools را دانلود و در مسیری ثابت (مثلاً `C:\\Android\\platform-tools`) استخراج کنید. آن پوشه را به PATH کاربر اضافه کنید و پس از آن یک ترمینال جدید باز کنید.
-- **macOS:** بسته رسمی Platform-Tools یا نصب Android SDK را استفاده کنید. مسیر پوشه `platform-tools` باید در PATH باشد.
-- **Linux:** Platform-Tools را از آرشیو رسمی یا مخزن توزیع نصب کنید. فایل اجرایی `adb` باید در PATH باشد. در برخی توزیع‌ها برای دسترسی USB بدون root به udev rules نیاز است.
-
-صرفاً برای دور زدن مجوز دستگاه، ADB را با root اجرا نکنید. راهنمای مجوز USB سیستم‌عامل خود را دنبال کنید.
-
-### ۲.۲. نصب Rust
-
-برای ساخت برنامه از سورس، Rust و Cargo را از مسیر رسمی نصب کنید:
-
-https://www.rust-lang.org/tools/install
-
-بررسی:
-
-```bash
-rustc --version
-cargo --version
-```
-
-نسخه فعلی مخزن Rust 1.88 یا جدیدتر را اعلام می‌کند. استفاده از نسخه پایدار و جدید Rust توصیه می‌شود.
-
-### ۲.۳. آماده‌سازی گوشی اندرویدی
-
-روی گوشی یا تبلت:
-
-1. وارد Settings و سپس About phone/tablet شوید.
-2. Developer options را فعال کنید (روش دقیق به سازنده بستگی دارد).
-3. در Developer options، گزینه USB debugging را روشن کنید.
-4. دستگاه را با کابل دارای قابلیت انتقال داده متصل کنید.
-5. قفل دستگاه را باز و درخواست RSA برای مجوز Debugging رایانه را تأیید کنید.
-
-بررسی اتصال:
-
-```bash
-adb devices -l
-```
-
-وضعیت دستگاه باید `device` باشد.
-
-- `unauthorized`: قفل گوشی را باز کنید و پیام مجوز را روی خود گوشی تأیید کنید.
-- `offline`: کابل را جدا و وصل کنید، USB debugging را بررسی کنید و در صورت نیاز ADB را با `adb kill-server` و سپس `adb start-server` راه‌اندازی مجدد کنید.
-- هیچ دستگاهی نمایش داده نمی‌شود: کابل، حالت USB، درایورهای Windows و مجوز USB در Linux را بررسی کنید.
-
-مجوز اندروید را دور نزنید.
-
-## ۳. دریافت و ساخت ACB
-
-مخزن را Clone کنید:
-
-```bash
-git clone https://github.com/hoboho/ACB.git
-cd ACB
-```
-
-سرور MCP را در حالت Release بسازید:
-
-```bash
-cargo build --release --bin acb-mcp
-```
-
-فایل اجرایی:
-
-- Linux/macOS: `target/release/acb-mcp`
-- Windows: `target\\release\\acb-mcp.exe`
-
-مسیر مطلق را پیدا کنید:
-
-- Linux/macOS: در ریشه مخزن دستور `pwd` را اجرا کنید و به مسیر چاپ‌شده `/target/release/acb-mcp` را اضافه کنید.
-- Windows PowerShell: دستور `(Resolve-Path .).Path` را اجرا کنید و به مسیر چاپ‌شده `\target\release\acb-mcp.exe` را اضافه کنید.
-
-مخزن و فایل اجرایی را در مسیر ثابتی نگه دارید. با Build مجدد ACB، فایل اجرایی در همین مسیر جایگزین می‌شود.
+Developer options و USB debugging را فعال کنید و درخواست تأیید RSA رایانه را روی گوشی قبول کنید. این تأیید امنیتی اندروید قابل حذف یا دور زدن نیست.
 
 ## ۴. پیکربندی کلاینت MCP
 
