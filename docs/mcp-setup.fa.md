@@ -18,18 +18,40 @@ Agent هوش مصنوعی / کلاینت MCP
 
 کلاینت، برنامه `acb-mcp` را به‌عنوان یک فرایند فرزند اجرا می‌کند. ACB نیز ADB را روی همان میزبان فراخوانی می‌کند. بنابراین:
 
-- ADB باید روی رایانه‌ای نصب باشد که ACB را اجرا می‌کند.
-- گوشی باید به همان رایانه متصل باشد یا اتصال ADB مجاز به آن برقرار شده باشد.
+- بسته انتشار Android Platform-Tools (ADB) را همراه دارد؛ نصب جداگانه ADB لازم نیست.
+- گوشی باید به همان رایانه‌ای متصل باشد که کلاینت MCP را اجرا می‌کند یا اتصال ADB مجاز به آن برقرار شده باشد.
 - کلاینت MCP باید فایل اجرایی ACB را روی همان رایانه اجرا کند.
 - ACB به API Key، Provider مدل، نصب Hermes یا حساب ابری نیاز ندارد.
 - ACB فعلاً Endpoint شبکه‌ای ارائه نمی‌کند. Agent ابری/راه‌دور نمی‌تواند مستقیماً یک فرایند stdio محلی را روی رایانه شما اجرا کند؛ مگر اینکه کلاینت آن سازوکار محلی یا Connector راه‌دور امن و پشتیبانی‌شده‌ای داشته باشد.
 
 ## ۲. نصب بسته آماده (Windows و Linux)
 
-بسته رسمی شامل ACB و Android Platform-Tools است؛ نصب جداگانه Rust/Cargo/ADB لازم نیست.
+نسخه `v0.1.0-beta.1` را از [صفحه Release در GitHub](https://github.com/hoboho/ACB/releases/tag/v0.1.0-beta.1) دریافت کنید. بسته‌ها شامل فایل اجرایی MCP مربوط به ACB و Android Platform-Tools (ADB) هستند. نصب جداگانه Rust، Cargo یا ADB لازم نیست.
 
-- **Windows x86_64:** ZIP را استخراج کنید و در PowerShell اجرا کنید: `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1`. مقصد نصب: `%LOCALAPPDATA%\\Programs\\ACB`.
-- **Linux x86_64:** آرشیو tar.gz را استخراج و `./install.sh` را اجرا کنید. مقصد نصب: `~/.local/share/acb` و لینک اجرایی: `~/.local/bin/acb-mcp`.
+### Windows x86_64
+
+۱. فایل `acb-windows-x86_64.zip` را دانلود و استخراج کنید.
+۲. در پوشه استخراج‌شده PowerShell باز کنید و اجرا کنید:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Install-ACB.ps1
+   ```
+۳. اسکریپت فایل اجرایی و پوشه `platform-tools` را در مسیر `%LOCALAPPDATA%\Programs\ACB` کپی می‌کند.
+۴. مسیر فایل اجرایی MCP:
+   ```text
+   %LOCALAPPDATA%\Programs\ACB\acb-mcp.exe
+   ```
+
+### Linux x86_64
+
+۱. فایل `acb-linux-x86_64.tar.gz` را دانلود و استخراج کنید.
+۲. در ترمینال وارد پوشه استخراج‌شده شوید و اجرا کنید:
+   ```bash
+   ./install.sh
+   ```
+۳. اسکریپت ACB و Platform-Tools را در `~/.local/share/acb` نصب می‌کند و لینک اجرایی `~/.local/bin/acb-mcp` را می‌سازد.
+۴. اگر `~/.local/bin` در `PATH` نیست، آن را اضافه کنید و کلاینت MCP را دوباره اجرا کنید.
+
+فایل اجرایی ACB، مسیر ADB بسته‌بندی‌شده در کنار خود را به‌صورت خودکار پیدا می‌کند. برای توسعه یا استفاده از ADB سفارشی می‌توانید متغیر `ACB_ADB_PATH` را تنظیم کنید.
 
 ## ۳. آماده‌سازی گوشی اندرویدی
 
@@ -37,27 +59,33 @@ Developer options و USB debugging را فعال کنید و درخواست تأ
 
 ## ۴. پیکربندی کلاینت MCP
 
-در تنظیمات Agent، بخشی با نام‌هایی مانند **MCP**، **MCP Servers**، **Tools** یا **Developer / Extensions** پیدا کنید. یک سرور محلی با انتقال stdio اضافه کنید.
+در تنظیمات Agent، بخشی با نام **MCP**، **MCP Servers**، **Tools** یا **Developer / Extensions** پیدا کنید و یک سرور محلی با انتقال stdio اضافه کنید.
 
-قالب رایج JSON:
+### پیکربندی Linux
+
+مسیر فایل اجرایی نصب‌شده را وارد کنید:
 
 ```json
 {
   "mcpServers": {
     "android-control-bridge": {
-      "command": "/absolute/path/to/target/release/acb-mcp"
+      "command": "/home/YOUR_USER/.local/share/acb/acb-mcp"
     }
   }
 }
 ```
 
-در Windows مسیر کامل فایل `acb-mcp.exe` را وارد کنید. نمونه:
+اگر کلاینت متغیر PATH کاربر را به ارث می‌برد، می‌توانید از مسیر `/home/YOUR_USER/.local/bin/acb-mcp` نیز استفاده کنید.
+
+### پیکربندی Windows
+
+مسیر کامل فایل اجرایی نصب‌شده را وارد کنید و `YOUR_USER` را با نام پوشه حساب Windows خود جایگزین کنید:
 
 ```json
 {
   "mcpServers": {
     "android-control-bridge": {
-      "command": "C:\\Users\\YOUR_USER\\source\\ACB\\target\\release\\acb-mcp.exe"
+      "command": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\ACB\\acb-mcp.exe"
     }
   }
 }
@@ -65,24 +93,24 @@ Developer options و USB debugging را فعال کنید و درخواست تأ
 
 نکات مهم:
 
-- مسیر نمونه را با مسیر مطلق واقعی سیستم خود جایگزین کنید.
+- مسیر مطلق واقعی سیستم خود را وارد کنید؛ مسیر قدیمی Build از سورس مانند `target/release/acb-mcp` دیگر برای نصب بسته آماده لازم نیست.
 - در JSON، بک‌اسلش‌های Windows باید به‌صورت `\\` نوشته شوند.
-- بعضی کلاینت‌ها قالب متفاوت یا آرایه `args` می‌خواهند. از راهنمای رسمی MCP همان کلاینت پیروی کنید؛ فرض نکنید همه کلاینت‌ها فایل یا Schema یکسانی دارند.
+- بعضی کلاینت‌ها قالب متفاوت یا آرایه `args` می‌خواهند. از راهنمای رسمی MCP همان کلاینت پیروی کنید.
 - این JSON را در چت Agent وارد نکنید؛ محل آن تنظیمات سرور MCP کلاینت است.
 - اگر کلاینت صفحه فعال‌سازی یا تأیید ابزارها دارد، ابزارهای ACB را فعال کنید.
 - اگر تنظیمات خودکار Reload نشد، کلاینت را Restart یا نشست جدیدی باز کنید.
 
 ### نمونه اختیاری: Hermes
 
-اگر از Hermes Agent استفاده می‌کنید، می‌توانید سرور را از CLI ثبت کنید:
+اگر از Hermes Agent استفاده می‌کنید، مسیر نصب‌شده را ثبت کنید:
 
 ```bash
-hermes mcp add android-control-bridge --command /absolute/path/to/acb-mcp
+hermes mcp add android-control-bridge --command "$HOME/.local/share/acb/acb-mcp"
 hermes mcp list
 hermes mcp test android-control-bridge
 ```
 
-مسیر واقعی فایل اجرایی را وارد کنید. این دستورات صرفاً نمونه Hermes هستند و برای استفاده از ACB الزامی نیستند.
+Hermes صرفاً یک نمونه کلاینت است و برای استفاده از ACB الزامی نیست.
 
 ## ۵. بررسی امن اتصال
 
@@ -151,7 +179,7 @@ hermes mcp test android-control-bridge
 - سرور محلی stdio در ACB لایه احراز هویت جداگانه ندارد. هر کلاینتی که بتواند فرایند را با حساب سیستم‌عامل شما اجرا کند، از دسترسی ADB همان کاربر بهره‌مند می‌شود.
 - فقط کلاینت MCP مورد اعتماد متصل کنید. فرایند stdio را با Wrapper شبکه‌ای بدون احراز هویت منتشر نکنید.
 - Agent/کلاینت، نه ACB، باید پیش از عملیات پیامددار مانند ارسال پیام، پرداخت، حذف اطلاعات یا تغییر تنظیمات امنیت حساب، تأیید صریح کاربر را بگیرد.
-- برای محدودکردن کنترل به Serialهای مشخص، متغیر `ACB_ALLOWED_DEVICES` را تنظیم کنید. نمونه در Linux/macOS:
+- برای محدودکردن کنترل به Serialهای مشخص، متغیر `ACB_ALLOWED_DEVICES` را تنظیم کنید. نمونه در Linux:
 
   ```bash
   export ACB_ALLOWED_DEVICES="SERIAL_ONE,SERIAL_TWO"
@@ -167,7 +195,7 @@ hermes mcp test android-control-bridge
 
 | مشکل | موارد بررسی |
 |---|---|
-| `adb: command not found` | Platform-Tools را نصب و مسیر آن را به PATH اضافه کنید؛ ترمینال/کلاینت را دوباره باز کنید |
+| `adb: command not found` | بسته انتشار ADB را همراه دارد. کامل بودن استخراج و وجود `platform-tools/adb` در Linux یا `platform-tools/adb.exe` در Windows را بررسی کنید. برای ADB سفارشی، `ACB_ADB_PATH` را در محیط اجرای کلاینت MCP تنظیم کنید. |
 | دستگاه اندرویدی دیده نمی‌شود | کابل، حالت USB data، USB debugging، درایور Windows و مجوز USB در Linux را بررسی کنید |
 | وضعیت دستگاه `unauthorized` است | قفل گوشی را باز و پیام RSA را تأیید کنید |
 | کلاینت نمی‌تواند ACB را اجرا کند | مسیر مطلق فایل، مجوز اجرا و سازگاری باینری با سیستم‌عامل/CPU را بررسی کنید |
@@ -184,7 +212,7 @@ hermes mcp test android-control-bridge
 
 ## ۱۰. بررسی‌های توسعه
 
-از ریشه مخزن:
+از ریشه مخزن (فقط برای مشارکت‌کنندگان و Build از سورس):
 
 ```bash
 cargo fmt --all -- --check
