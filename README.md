@@ -21,14 +21,35 @@ You do not need Hermes, a model API key, or a particular AI provider. You do nee
 
 ## Quick install (Windows and Linux)
 
-Official release packages include the ACB executable and Android Platform-Tools. Users do not need to install Rust, Cargo, or ADB separately.
+Download the latest **ACB beta release** from the [GitHub Releases page](https://github.com/hoboho/ACB/releases). Release `v0.1.0-beta.1` provides self-contained packages for Windows x86_64 and Linux x86_64. Each package contains the ACB MCP executable and Android Platform-Tools (ADB); you do **not** need to install Rust, Cargo, or ADB separately.
 
-- **Windows x86_64:** Extract the ZIP and run `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1` in PowerShell.
-- **Linux x86_64:** Extract the tar.gz and run `./install.sh`.
-- Register the installed executable as a local stdio MCP server in your MCP client.
-- On Android, enable Developer options and USB debugging, then approve the computer's RSA authorization prompt.
+### Windows x86_64
 
-Release packages target Windows x86_64 and Linux x86_64 only. macOS is not part of the build, CI, or release scope.
+1. Download and extract `acb-windows-x86_64.zip`.
+2. Open PowerShell in the extracted folder and run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Install-ACB.ps1
+   ```
+3. The installer copies ACB and the bundled `platform-tools` folder to `%LOCALAPPDATA%\Programs\ACB`.
+4. The MCP executable is `%LOCALAPPDATA%\Programs\ACB\acb-mcp.exe`.
+
+### Linux x86_64
+
+1. Download and extract `acb-linux-x86_64.tar.gz`.
+2. In a terminal, enter the extracted folder and run:
+   ```bash
+   ./install.sh
+   ```
+3. The installer copies ACB and bundled Platform-Tools to `~/.local/share/acb`, then creates `~/.local/bin/acb-mcp`.
+4. If needed, add `~/.local/bin` to your `PATH` and restart your MCP client.
+
+### Finish Android setup
+
+On the phone/tablet, enable **Developer options** and **USB debugging**, connect it to the computer, unlock it, and approve the computer's RSA authorization prompt. Android's authorization prompt is mandatory and cannot be bypassed.
+
+Next, configure your MCP client to launch the installed executable. See the [step-by-step installation and usage guide](docs/mcp-setup.md) for client configuration, first connection test, tools, and troubleshooting.
+
+Release packages currently target Windows x86_64 and Linux x86_64. macOS is not included.
 
 ## What ACB can do
 
@@ -61,7 +82,7 @@ See the [complete tool schemas, parameters, workflow examples, and troubleshooti
 
 The Rust ADB/device-control core, UI inspection and semantic click, bounded workflow engine, and local stdio MCP server are implemented. Automated tests and hardware checks have been run on Android devices. Reliability/security hardening is ongoing; see [ROADMAP.md](ROADMAP.md) for completed work and remaining acceptance items.
 
-ACB is currently at version `0.1.0`. The project is under active development; APIs and tool schemas may change before a stable `1.0` release.
+The current published beta is `v0.1.0-beta.1`. The release includes `acb-windows-x86_64.zip` and `acb-linux-x86_64.tar.gz`, plus SHA-256 checksum files. This is a beta release; APIs and tool schemas may change before a stable `1.0` release.
 
 ## Contributing and support
 
