@@ -18,18 +18,40 @@ AI agent / MCP client
 
 The client launches `acb-mcp` as a child process. ACB invokes ADB on the same host. Therefore:
 
-- Install ADB on the computer that runs ACB.
-- Connect the Android device to that computer, or establish an authorized ADB connection to it.
+- The release package includes Android Platform-Tools (ADB); you do not need to install ADB separately.
+- Connect the Android device to the same computer that runs the MCP client, or establish an authorized ADB connection to it.
 - Configure the MCP client to launch the ACB executable on that computer.
 - ACB does not need an API key, model provider, Hermes installation, or cloud account.
 - ACB does not currently expose a network endpoint. A remote/cloud agent cannot directly launch a local stdio process on your computer unless that agent/client provides a supported local-host or secure remote-connector mechanism.
 
 ## 2. Install the ready-to-use package (Windows and Linux)
 
-Official release packages bundle ACB and Android Platform-Tools. No separate Rust/Cargo/ADB installation is required.
+Download `v0.1.0-beta.1` from the [GitHub Releases page](https://github.com/hoboho/ACB/releases/tag/v0.1.0-beta.1). The packages contain the ACB MCP executable and Android Platform-Tools (ADB). Rust, Cargo, and a separate ADB installation are not required.
 
-- **Windows x86_64:** Extract the ZIP and run `powershell -ExecutionPolicy Bypass -File .\\Install-ACB.ps1` in PowerShell. Install location: `%LOCALAPPDATA%\\Programs\\ACB`.
-- **Linux x86_64:** Extract the tar.gz and run `./install.sh`. Install location: `~/.local/share/acb`, with executable symlink at `~/.local/bin/acb-mcp`.
+### Windows x86_64
+
+1. Download and extract `acb-windows-x86_64.zip`.
+2. Open PowerShell in the extracted directory and run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Install-ACB.ps1
+   ```
+3. The script copies the executable and `platform-tools` directory to `%LOCALAPPDATA%\Programs\ACB`.
+4. Installed MCP executable:
+   ```text
+   %LOCALAPPDATA%\Programs\ACB\acb-mcp.exe
+   ```
+
+### Linux x86_64
+
+1. Download and extract `acb-linux-x86_64.tar.gz`.
+2. Open a terminal in the extracted directory and run:
+   ```bash
+   ./install.sh
+   ```
+3. The script installs ACB and Platform-Tools under `~/.local/share/acb` and creates the executable symlink `~/.local/bin/acb-mcp`.
+4. If `~/.local/bin` is not already in your `PATH`, add it and restart your MCP client.
+
+The ACB executable automatically locates the bundled ADB beside itself. For development or a custom ADB installation, `ACB_ADB_PATH` can explicitly override that path.
 
 ## 3. Prepare the Android device
 
@@ -37,27 +59,33 @@ Enable Developer options and USB debugging, then approve the computer's RSA auth
 
 ## 4. Configure your MCP client
 
-In your AI client's settings, find the section named **MCP**, **MCP Servers**, **Tools**, or **Developer / Extensions**. Add a new local server using the stdio transport.
+In your AI client's settings, find **MCP**, **MCP Servers**, **Tools**, or **Developer / Extensions**. Add a new local server using the stdio transport.
 
-A common JSON configuration is:
+### Linux configuration
+
+Use the installed executable path:
 
 ```json
 {
   "mcpServers": {
     "android-control-bridge": {
-      "command": "/absolute/path/to/target/release/acb-mcp"
+      "command": "/home/YOUR_USER/.local/share/acb/acb-mcp"
     }
   }
 }
 ```
 
-On Windows, use the full path to `acb-mcp.exe`, for example:
+Alternatively, if the client inherits your user PATH, use `/home/YOUR_USER/.local/bin/acb-mcp`.
+
+### Windows configuration
+
+Use the full path to the installed executable. Replace `YOUR_USER` with your Windows account folder:
 
 ```json
 {
   "mcpServers": {
     "android-control-bridge": {
-      "command": "C:\\Users\\YOUR_USER\\source\\ACB\\target\\release\\acb-mcp.exe"
+      "command": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\ACB\\acb-mcp.exe"
     }
   }
 }
@@ -65,24 +93,24 @@ On Windows, use the full path to `acb-mcp.exe`, for example:
 
 Important:
 
-- Replace the example path with the actual absolute path on your computer.
+- Use the actual absolute path on your computer. Do not use the old source-build path such as `target/release/acb-mcp`.
 - JSON backslashes on Windows must be escaped as `\\`.
-- Some clients use a different configuration format or require an `args` array. Follow that client's official MCP setup instructions; do not assume every client uses the same file or JSON schema.
-- Do not enter this JSON in the agent's chat. It belongs in the client's MCP server configuration.
-- If the client provides a tool-approval/enable screen, enable the ACB tools.
+- Some clients use a different configuration format or require an `args` array. Follow that client's MCP setup instructions; not every client uses the same schema.
+- This JSON belongs in the MCP server configuration, not in the agent chat.
+- If the client has a tool-approval/enable screen, enable the ACB tools.
 - Restart the client or start a new agent session if it does not reload MCP settings automatically.
 
 ### Hermes example (optional)
 
-If you use Hermes Agent, its CLI can register the server:
+If you use Hermes Agent, register the installed executable path:
 
 ```bash
-hermes mcp add android-control-bridge --command /absolute/path/to/acb-mcp
+hermes mcp add android-control-bridge --command "$HOME/.local/share/acb/acb-mcp"
 hermes mcp list
 hermes mcp test android-control-bridge
 ```
 
-Use the actual absolute executable path. The Hermes commands are only an example; they are not required by ACB.
+Hermes is only an example client; it is not required by ACB.
 
 ## 5. Verify the connection safely
 
@@ -184,7 +212,7 @@ Not implemented: Streamable HTTP, remote MCP hosting, TLS/network authentication
 
 ## 10. Development checks
 
-From the repository root:
+From the repository root (contributors building from source only):
 
 ```bash
 cargo fmt --all -- --check
